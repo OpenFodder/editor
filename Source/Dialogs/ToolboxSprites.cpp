@@ -132,9 +132,9 @@ void cToolboxSprites::RenderSprites() {
         eSprite_Helicopter_Homing_Enemy_Called, eSprite_Helicopter_CallPad, eSprite_UFO_Callpad
     });
     addGroup(tr("Turrets and cannons"), {
-        eSprite_Cannon, eSprite_Turret_Cannon_Human, eSprite_Turret_Missile_Human,
-        eSprite_Turret_Cannon_Enemy, eSprite_Turret_Missile_Enemy, eSprite_Turret_HomingMissile_Enemy,
-        eSprite_Turret_Cannon_Invulnerable, eSprite_Turret_Missile_Invulnerable
+        eSprite_Cannon, eSprite_Turret_TerrainImpactMissile_Human, eSprite_Turret_StandardMissile_Human,
+        eSprite_Turret_TerrainImpactMissile_Enemy, eSprite_Turret_StandardMissile_Enemy, eSprite_Turret_HomingMissile_Enemy,
+        eSprite_Turret_TerrainImpactMissile_Invulnerable, eSprite_Turret_StandardMissile_Invulnerable
     });
     addGroup(tr("Buildings and doors"), {
         eSprite_BuildingRoof, eSprite_BuildingDoor, eSprite_BuildingDoor_Hut,

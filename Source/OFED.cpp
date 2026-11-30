@@ -1362,16 +1362,16 @@ void cOFED::SetupSprites() {
 	g_SpriteAnim[eSprite_Door_Civilian_Spear] = 0x9B;
 	g_SpriteAnim[eSprite_Cannon] = 0x96;
 
-	g_SpriteAnim[eSprite_Turret_Cannon_Human] = 0xD2;
-	g_SpriteAnim[eSprite_Turret_Missile_Human] = 0xD2;
+	g_SpriteAnim[eSprite_Turret_TerrainImpactMissile_Human] = 0xD2;
+	g_SpriteAnim[eSprite_Turret_StandardMissile_Human] = 0xD2;
 
 	g_SpriteAnim[eSprite_VehicleNoGun_Enemy] = 0xA5;
 	g_SpriteAnim[eSprite_VehicleGun_Enemy] = 0xA5;
 	g_SpriteAnim[eSprite_Vehicle_Unk_Enemy] = 0xA5;
 	g_SpriteAnim[eSprite_Civilian_Invisible] = 0xD6;
 
-	g_SpriteAnim[eSprite_Turret_Cannon_Enemy] = 0xD2;
-	g_SpriteAnim[eSprite_Turret_Missile_Enemy] = 0xD2;
+	g_SpriteAnim[eSprite_Turret_TerrainImpactMissile_Enemy] = 0xD2;
+	g_SpriteAnim[eSprite_Turret_StandardMissile_Enemy] = 0xD2;
 	g_SpriteAnim[eSprite_BunkerDoor_HeavyExplosionOnly] = 0xE0;
 
 	g_SpriteAnim[eSprite_Door_Civilian_Rescue] = 0x9B;
@@ -1401,8 +1401,8 @@ void cOFED::SetupSprites() {
 
 
     g_SpriteAnim[eSprite_UFO_Callpad] = 0x7C;
-    g_SpriteAnim[eSprite_Turret_Cannon_Invulnerable] = 0xD2;
-    g_SpriteAnim[eSprite_Turret_Missile_Invulnerable] = 0xD2;
+    g_SpriteAnim[eSprite_Turret_TerrainImpactMissile_Invulnerable] = 0xD2;
+    g_SpriteAnim[eSprite_Turret_StandardMissile_Invulnerable] = 0xD2;
     g_SpriteAnim[eSprite_Looping_Vehicle_Left] = 0xA5;
     g_SpriteAnim[eSprite_Looping_Vehicle_Right] = 0xA5;
     g_SpriteAnim[eSprite_Looping_Vehicle_Up] = 0xA5;
@@ -1464,16 +1464,16 @@ void cOFED::SetupSprites() {
 	g_SpriteName[eSprite_Door_Civilian_Spear] = "Building Door: Civilian with Spear";
 	g_SpriteName[eSprite_Cannon] = "Cannon";
 
-	g_SpriteName[eSprite_Turret_Cannon_Human] = "Human Turret: Cannon";
-	g_SpriteName[eSprite_Turret_Missile_Human] = "Human Turret: Missile";
+	g_SpriteName[eSprite_Turret_TerrainImpactMissile_Human] = "Human Turret: Terrain Impact Missile";
+	g_SpriteName[eSprite_Turret_StandardMissile_Human] = "Human Turret: Standard Missile";
 
 	g_SpriteName[eSprite_VehicleNoGun_Enemy] = "Enemy Vehicle: No Weapon";
 	g_SpriteName[eSprite_VehicleGun_Enemy] = "Enemy Vehicle: Weapon";
 	g_SpriteName[eSprite_Vehicle_Unk_Enemy] = "Enemy Vehicle: Unknown";
 	g_SpriteName[eSprite_Civilian_Invisible] = "Invisible Civilian";
 
-	g_SpriteName[eSprite_Turret_Cannon_Enemy] = "Enemy Turret: Cannon";
-	g_SpriteName[eSprite_Turret_Missile_Enemy] = "Enemy Turret: Missile";
+	g_SpriteName[eSprite_Turret_TerrainImpactMissile_Enemy] = "Enemy Turret: Terrain Impact Missile";
+	g_SpriteName[eSprite_Turret_StandardMissile_Enemy] = "Enemy Turret: Standard Missile";
 	g_SpriteName[eSprite_BunkerDoor_HeavyExplosionOnly] = "Bunker Door: Heavy Explosion Only";
 
 	g_SpriteName[eSprite_Door_Civilian_Rescue] = "Building Door: Civilian Rescue";
@@ -1501,8 +1501,8 @@ void cOFED::SetupSprites() {
 	g_SpriteName[eSprite_Computer_3] = "Computer 3";
 
     g_SpriteName[eSprite_UFO_Callpad] = "UFO Call Pad";
-    g_SpriteName[eSprite_Turret_Cannon_Invulnerable] = "Invulnerable Turret: Cannon";
-    g_SpriteName[eSprite_Turret_Missile_Invulnerable] = "Invulnerable Turret: Missile";
+    g_SpriteName[eSprite_Turret_TerrainImpactMissile_Invulnerable] = "Invulnerable Turret: Terrain Impact Missile";
+    g_SpriteName[eSprite_Turret_StandardMissile_Invulnerable] = "Invulnerable Turret: Standard Missile";
     g_SpriteName[eSprite_Looping_Vehicle_Left] = "Looping Vehicle: Left";
     g_SpriteName[eSprite_Looping_Vehicle_Right] = "Looping Vehicle: Right";
     g_SpriteName[eSprite_Looping_Vehicle_Up] = "Looping Vehicle: Up";
