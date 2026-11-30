@@ -54,6 +54,7 @@
     <addaction name="action_New_Map"/>
     <addaction name="action_Load_Map"/>
     <addaction name="action_Save_Map"/>
+    <addaction name="action_Play_Map"/>
     <addaction name="separator"/>
     <addaction name="actionExit"/>
    </widget>
@@ -91,6 +92,17 @@
   <action name="action_Load_Map">
    <property name="text">
     <string>Load Map</string>
+   </property>
+  </action>
+  <action name="action_Play_Map">
+   <property name="enabled">
+    <bool>false</bool>
+   </property>
+   <property name="text">
+    <string>Play Map</string>
+   </property>
+   <property name="toolTip">
+    <string>Play the current map in OpenFodder, including unsaved edits</string>
    </property>
   </action>
   <action name="actionExit">

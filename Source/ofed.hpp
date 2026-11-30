@@ -91,6 +91,7 @@ public:
     int16 GetCursorSpriteID() { return mCursorSprite; }
 
 private:
+    void PlayMap();
     sTiles SetupHut();
     sTiles SetupBarracks();
     sTiles SetupBunker();

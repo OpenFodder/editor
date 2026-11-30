@@ -2,15 +2,21 @@
 #include "ui_NewMapDialog.h"
 
 #include <QPainter>
+#include <QApplication>
 #include <QDockWidget>
 #include <QDir>
+#include <QFileInfo>
 #include <QMessageBox>
 #include <QListWidget>
 #include <QPixmap>
+#include <QProcess>
 #include <QSignalBlocker>
+#include <QSettings>
 #include <QShortcut>
 #include <QScreen>
+#include <QStandardPaths>
 #include <QTabWidget>
+#include <QTemporaryFile>
 #include <QFileDialog>
 #include <QToolBar>
 #include <QSplitter>
@@ -82,6 +88,9 @@ cOFED::cOFED(QWidget* parent) : QMainWindow(parent) {
     });
     auto actual = navigation->addAction(tr("100%"));
     connect(actual, &QAction::triggered, this, [window]() { window->SetViewZoom(1.0, window->rect().center()); });
+    navigation->addSeparator();
+    navigation->addAction(ui.action_Play_Map);
+    connect(ui.action_Play_Map, &QAction::triggered, this, &cOFED::PlayMap);
 
 	// Menu Items
     QObject::connect(ui.actionCampaign_New, &QAction::triggered, this, &cOFED::ShowDialog_NewCampaign);
@@ -197,6 +206,7 @@ void cOFED::OpenFodder_Prepare() {
 	g_Fodder->Phase_SquadPrepare();
 
     LoadMap();
+    ui.action_Play_Map->setEnabled(true);
 
 	g_Fodder->mPhase_In_Progress = true;
 
@@ -564,12 +574,85 @@ bool cOFED::SaveMapTo(const std::string& path) {
     public:
         cEditorMapSnapshot(const std::shared_ptr<cMapData>& map, const std::vector<sSprite>& sprites) {
             mParams = *map->getMapParams();
-            mData = map->getData();
+            mData = std::make_shared<std::vector<uint8>>(*map->getData());
             mSprites = sprites;
         }
     };
     cEditorMapSnapshot snapshot(g_Fodder->mMapLoaded, g_Fodder->mSprites);
     return snapshot.save(path, true);
+}
+
+void cOFED::PlayMap() {
+    if (!g_Fodder->mMapLoaded || !g_Fodder->mVersionCurrent) return;
+
+#ifdef Q_OS_WIN
+    const QString executableName = QStringLiteral("openfodder.exe");
+#else
+    const QString executableName = QStringLiteral("openfodder");
+#endif
+    QSettings settings(QStringLiteral("OpenFodder"), QStringLiteral("Editor"));
+    const auto dataRoots = g_ResourceMan->getValidPaths();
+    QStringList searchPaths{QCoreApplication::applicationDirPath(), QDir::currentPath()};
+    for (const auto& root : dataRoots)
+        searchPaths.append(QString::fromStdString(root));
+
+    auto executable = settings.value(QStringLiteral("playtest/executable")).toString();
+    if (!QFileInfo(executable).isExecutable())
+        executable = QStandardPaths::findExecutable(executableName, searchPaths);
+    if (executable.isEmpty())
+        executable = QStandardPaths::findExecutable(executableName);
+    if (executable.isEmpty()) {
+        executable = QFileDialog::getOpenFileName(this, tr("Locate OpenFodder"),
+                                                  QCoreApplication::applicationDirPath(),
+                                                  tr("OpenFodder (%1);;All files (*)").arg(executableName));
+        if (executable.isEmpty()) return;
+        if (!QFileInfo(executable).isExecutable()) {
+            QMessageBox::warning(this, tr("Play map"), tr("Select an executable OpenFodder game file."));
+            return;
+        }
+        settings.setValue(QStringLiteral("playtest/executable"), executable);
+    }
+
+    const QDir installation = QFileInfo(executable).absoluteDir();
+    const bool hasLocalData = QFileInfo(installation.filePath(QStringLiteral("Data"))).isDir();
+    if (!hasLocalData && dataRoots.empty()) {
+        QMessageBox::warning(this, tr("Play map"), tr("Could not find the OpenFodder data directory."));
+        return;
+    }
+    const QDir workingDirectory = hasLocalData ? installation : QDir::current();
+    const QDir maps(hasLocalData
+        ? installation.filePath(QStringLiteral("Data/Custom/Maps"))
+        : QDir(QString::fromStdString(dataRoots.front())).filePath(QStringLiteral("Data/Custom/Maps")));
+    auto process = std::make_unique<QProcess>(qApp);
+    auto* map = new QTemporaryFile(maps.filePath(QStringLiteral("editor-playtest-XXXXXX.map")), process.get());
+    if (!QDir().mkpath(maps.absolutePath()) || !map->open()) {
+        QMessageBox::warning(this, tr("Play map"), tr("Could not create a playtest map in %1.").arg(maps.absolutePath()));
+        return;
+    }
+
+    const QFileInfo mapFile(map->fileName());
+    map->close();
+    const auto mapName = mapFile.completeBaseName();
+    const auto spritePath = maps.filePath(mapName + QStringLiteral(".spt"));
+    connect(process.get(), &QObject::destroyed, [spritePath]() { QFile::remove(spritePath); });
+    if (!SaveMapTo(mapFile.absoluteFilePath().toLocal8Bit().toStdString())) {
+        QMessageBox::warning(this, tr("Play map"), tr("Could not save the playtest map and sprites."));
+        return;
+    }
+
+    const auto version = g_Fodder->mVersionCurrent;
+    auto* game = process.release();
+    game->setWorkingDirectory(workingDirectory.absolutePath());
+    connect(game, &QProcess::errorOccurred, this, [this, game](QProcess::ProcessError error) {
+        if (error != QProcess::FailedToStart) return;
+        game->deleteLater();
+        QMessageBox::warning(this, tr("Play map"), tr("Could not launch OpenFodder. %1").arg(game->errorString()));
+    });
+    connect(game, &QProcess::finished, game, &QObject::deleteLater);
+    game->start(executable, {QStringLiteral("--single-map"), mapName,
+                             QStringLiteral("--skipintro"), QStringLiteral("--skipbriefing"), QStringLiteral("--skiphill"),
+                             version->isAmiga() ? QStringLiteral("--amiga") : QStringLiteral("--pc"),
+                             QStringLiteral("--engine"), version->isCannonFodder2() ? QStringLiteral("cf2") : QStringLiteral("cf1")});
 }
 
 void cOFED::Save_Map(std::shared_ptr<cPhase> phase) {
