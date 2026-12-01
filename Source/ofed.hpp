@@ -59,7 +59,7 @@ public:
 
     void Mission_AddNew();
     void Phase_AddNew();
-    void Sprite_AddNew();
+    void NotifyMapEdited();
 
     void ShowDialog_NewCampaign();
     void ShowDialog_LoadCampaign();

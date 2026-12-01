@@ -29,6 +29,7 @@
 #include <QResizeEvent>
 #include <QStatusBar>
 #include <QLineF>
+#include <limits>
 
 namespace {
 constexpr auto PanButtons = Qt::RightButton | Qt::MiddleButton;
@@ -41,6 +42,14 @@ QImage surfaceImage(cSurface& surface) {
     surface.draw(0, 0);
     return ImageFromSDLSurface(*surface.GetSurface());
 }
+
+bool SpriteDrawsBefore(const sSprite* a, const sSprite* b) {
+    return std::tie(a->mDrawOrder, a->mPosY) < std::tie(b->mDrawOrder, b->mPosY);
+}
+
+QPoint SpriteImageOrigin(const sSprite& sprite, const QPoint& offset) {
+    return QPoint(sprite.mPosX, sprite.mPosY - sprite.mHeight) + offset;
+}
 }
 
 cWindowQT::cWindowQT(QWidget* parent) : QWidget(parent), cWindow() {
@@ -48,7 +57,7 @@ cWindowQT::cWindowQT(QWidget* parent) : QWidget(parent), cWindow() {
     setFocusPolicy(Qt::StrongFocus);
     setMinimumSize(240, 180);
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
-    setToolTip(tr("Mouse wheel: zoom at cursor\nRight or middle drag: pan\nLeft click/drag: place selected tiles or sprites"));
+    setToolTip(tr("Mouse wheel: zoom at cursor\nRight or middle drag: pan\nLeft click/drag: use the selected tool or move a sprite\nEsc: clear the tool or cancel a sprite drag"));
     connect(&mRedrawTimer, &QTimer::timeout, this, [this]() {
         if (!mapReady()) return;
         g_Fodder->Mission_Sprites_Handle();
@@ -84,6 +93,7 @@ void cWindowQT::SetTileAt(int x, int y, int tile) {
     }
 }
 void cWindowQT::RefreshMap(bool resetView) {
+    CancelSpriteDrag();
     if (!mapReady()) return;
     cSurface atlas(320, 384);
     atlas.clearBuffer();
@@ -231,18 +241,26 @@ void cWindowQT::paintEvent(QPaintEvent*) {
     painter.scale(mZoom, mZoom);
     painter.translate(-mViewOrigin);
     DrawTerrain(painter, Viewport());
+    sSprite draggedSprite;
     std::vector<const sSprite*> sprites;
-    for (const auto& sprite : g_Fodder->mSprites)
-        if (sprite.mPosX != -32768 && sprite.mPosX != -1) sprites.push_back(&sprite);
-    std::stable_sort(sprites.begin(), sprites.end(), [](const sSprite* a, const sSprite* b) {
-        return std::make_pair(a->mDrawOrder, a->mPosY) < std::make_pair(b->mDrawOrder, b->mPosY);
-    });
+    for (const auto& sprite : g_Fodder->mSprites) {
+        if (sprite.mPosX == -32768 || sprite.mPosX == -1) continue;
+        if (mSpriteDrag && &sprite == &g_Fodder->mSprites[mSpriteDrag->index]) {
+            draggedSprite = sprite;
+            draggedSprite.mPosX = int16(mSpriteDrag->destination.x());
+            draggedSprite.mPosY = int16(mSpriteDrag->destination.y());
+            sprites.push_back(&draggedSprite);
+        } else {
+            sprites.push_back(&sprite);
+        }
+    }
+    std::stable_sort(sprites.begin(), sprites.end(), SpriteDrawsBefore);
     for (const auto* sprite : sprites) {
         const auto& preview = SpritePreview(sprite->mSpriteType, sprite->mSheetIndex, sprite->mFrameIndex);
-        const QPoint point = QPoint(sprite->mPosX, sprite->mPosY - sprite->mHeight) + preview.offset;
+        const QPoint point = SpriteImageOrigin(*sprite, preview.offset);
         if (Viewport().intersects(QRectF(point, preview.image.size()))) painter.drawImage(point, preview.image);
     }
-    if (mHasMouse && !mPanning && g_OFED) {
+    if (mHasMouse && !mPanning && !mSpriteDrag && g_OFED) {
         const QPointF world = MapAt(mLastMouse);
         const int x = int(std::floor(world.x() / 16)), y = int(std::floor(world.y() / 16));
         if (TileAt(x, y) >= 0) {
@@ -337,19 +355,77 @@ void cWindowQT::PaintAt(const QPointF& position, bool first) {
         g_Fodder->Sprite_Add(type, int(world.x()) - preview.offset.x(), int(world.y()) - preview.offset.y());
         edited = true;
     }
-    if (edited) { g_OFED->Sprite_AddNew(); update(); }
+    if (edited) g_OFED->NotifyMapEdited();
 }
+
+std::optional<size_t> cWindowQT::SpriteAt(const QPointF& position) {
+    const QPointF world = MapAt(position);
+    const QPoint pixel(int(std::floor(world.x())), int(std::floor(world.y())));
+    const auto& sprites = g_Fodder->mSprites;
+    std::optional<size_t> hit;
+    for (size_t i = 0; i < sprites.size(); ++i) {
+        const auto& sprite = sprites[i];
+        if (sprite.mPosX == -32768 || sprite.mPosX == -1) continue;
+        if (hit && SpriteDrawsBefore(&sprite, &sprites[*hit])) continue;
+
+        const auto& preview = SpritePreview(sprite.mSpriteType, sprite.mSheetIndex, sprite.mFrameIndex);
+        const QPoint local = pixel - SpriteImageOrigin(sprite, preview.offset);
+        if (preview.image.rect().contains(local) && qAlpha(preview.image.pixel(local)) != 0)
+            hit = i;
+    }
+    return hit;
+}
+
+void cWindowQT::UpdateSpriteDrag(const QPointF& position) {
+    auto& drag = *mSpriteDrag;
+    const auto& sprite = g_Fodder->mSprites[drag.index];
+    const QPoint delta = (MapAt(position) - drag.pressPosition).toPoint();
+    const auto& map = g_Fodder->mMapLoaded;
+    const int maxCoordinate = std::numeric_limits<int16>::max();
+    const int maxX = std::min(maxCoordinate, map->getWidthPixels() - 1);
+    const int maxY = std::min(maxCoordinate, map->getHeightPixels() - 1);
+    // Some existing sprite anchors sit outside the terrain.
+    const int x = sprite.mPosX;
+    const int y = sprite.mPosY;
+    drag.destination = QPoint(std::clamp(x + delta.x(), std::min(0, x), std::max(maxX, x)),
+                              std::clamp(y + delta.y(), std::min(0, y), std::max(maxY, y)));
+    // The engine uses -1 as an unused sprite slot.
+    if (drag.destination.x() == -1) drag.destination.setX(delta.x() > 0 ? 0 : -2);
+}
+
+void cWindowQT::CancelSpriteDrag() {
+    if (!mSpriteDrag) return;
+    mSpriteDrag.reset();
+    if (g_OFED) g_OFED->CursorUpdate();
+    else unsetCursor();
+    update();
+}
+
+bool cWindowQT::event(QEvent* event) {
+    if (event->type() == QEvent::UngrabMouse || event->type() == QEvent::WindowDeactivate)
+        CancelSpriteDrag();
+    return QWidget::event(event);
+}
+
 void cWindowQT::mousePressEvent(QMouseEvent* event) {
     setFocus();
     mLastMouse = event->position();
     if (PanButtons.testFlag(event->button())) {
+        CancelSpriteDrag();
         mPanning = true;
         mPainting = false;
         setCursor(Qt::ClosedHandCursor);
         update();
-    } else if (event->button() == Qt::LeftButton && !mPanning) {
-        mPainting = true;
-        PaintAt(event->position(), true);
+    } else if (event->button() == Qt::LeftButton && !mPanning && mapReady() && g_OFED) {
+        if (!g_OFED->GetCursorRangeTiles().mTiles.empty() || g_OFED->GetCursorSpriteID() >= 0) {
+            mPainting = true;
+            PaintAt(event->position(), true);
+        } else if (const auto hit = SpriteAt(mLastMouse)) {
+            const auto& sprite = g_Fodder->mSprites[*hit];
+            mSpriteDrag = sSpriteDrag{*hit, MapAt(mLastMouse), QPoint(sprite.mPosX, sprite.mPosY)};
+            setCursor(Qt::ClosedHandCursor);
+            update();
+        }
     }
 }
 void cWindowQT::mouseMoveEvent(QMouseEvent* event) {
@@ -357,6 +433,8 @@ void cWindowQT::mouseMoveEvent(QMouseEvent* event) {
     if (mPanning) {
         mViewOrigin -= (position - mLastMouse) / mZoom;
         ClampView(); emit viewChanged();
+    } else if (mSpriteDrag) {
+        UpdateSpriteDrag(position);
     } else if (mPainting) {
         const int steps = std::max(1, int(QLineF(mLastMouse, position).length() / std::max(1.0, 8 * mZoom)));
         for (int i = 1; i <= steps; ++i) PaintAt(mLastMouse + (position - mLastMouse) * (double(i) / steps), false);
@@ -374,7 +452,22 @@ void cWindowQT::mouseReleaseEvent(QMouseEvent* event) {
         if (g_OFED) g_OFED->CursorUpdate();
         else unsetCursor();
     }
-    if (event->button() == Qt::LeftButton) { mPainting = false; mLastPaintTile = QPoint(-1, -1); }
+    if (event->button() == Qt::LeftButton) {
+        if (mSpriteDrag) {
+            UpdateSpriteDrag(event->position());
+            const auto drag = *mSpriteDrag;
+            CancelSpriteDrag();
+            auto& sprite = g_Fodder->mSprites[drag.index];
+            if (drag.destination != QPoint(sprite.mPosX, sprite.mPosY)) {
+                sprite.mPosX = sprite.mTargetX = int16(drag.destination.x());
+                sprite.mPosY = sprite.mTargetY = int16(drag.destination.y());
+                sprite.mPosXFrac = sprite.mPosYFrac = 0;
+                g_OFED->NotifyMapEdited();
+            }
+        }
+        mPainting = false;
+        mLastPaintTile = QPoint(-1, -1);
+    }
     update();
 }
 

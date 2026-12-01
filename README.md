@@ -55,6 +55,8 @@ Notes:
   Cannon Fodder 2 sprites are available when editing with Cannon Fodder 2 data.
 * Left click/drag paints selected tiles; left click places a selected sprite.
   Placement previews follow the pointer at every zoom level.
+* Press **Esc** to clear the active placement tool, then left-drag a sprite
+  on the map to move it. Press **Esc** during the drag to cancel.
 * Click the selected tile again, use **Clear selection**, or press **Esc** to
   clear the current brush.
 * In **Structures**, select a preset and click the map to place it once.

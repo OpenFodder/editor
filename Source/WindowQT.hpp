@@ -3,6 +3,7 @@
 #include <QPointF>
 #include <QRectF>
 #include <map>
+#include <optional>
 #include <tuple>
 
 class QPainter;
@@ -14,7 +15,13 @@ class cWindowQT : public QWidget, public cWindow {
     QImage mTileAtlas;
     QImage mTerrain;
     struct sSpritePreview { QImage image; QPoint offset; };
+    struct sSpriteDrag {
+        size_t index;
+        QPointF pressPosition;
+        QPoint destination;
+    };
     std::map<std::tuple<int, int, int>, sSpritePreview> mSpritePreviews;
+    std::optional<sSpriteDrag> mSpriteDrag;
     QPointF mViewOrigin;
     QPointF mLastMouse;
     QPoint mLastPaintTile = QPoint(-1, -1);
@@ -28,6 +35,8 @@ class cWindowQT : public QWidget, public cWindow {
     double FitZoom() const;
     void ClampView();
     void PaintAt(const QPointF& position, bool first);
+    std::optional<size_t> SpriteAt(const QPointF& position);
+    void UpdateSpriteDrag(const QPointF& position);
     int TileAt(int x, int y) const;
     void SetTileAt(int x, int y, int tile);
     const sSpritePreview& SpritePreview(int type, int sheet = -1, int frame = 0);
@@ -41,6 +50,7 @@ protected:
     void mouseMoveEvent(QMouseEvent*) override;
     void mousePressEvent(QMouseEvent*) override;
     void mouseReleaseEvent(QMouseEvent*) override;
+    bool event(QEvent*) override;
     void enterEvent(QEnterEvent*) override;
     void leaveEvent(QEvent*) override;
 
@@ -60,6 +70,7 @@ public:
     int16 getCameraTilesY() const { return mCameraTilesY; }
 
     void RefreshMap(bool resetView = true);
+    void CancelSpriteDrag();
     QImage OverviewImage();
     QImage SpritePaletteImage(int type);
     QImage StructureThumbnail(const sTiles& brush);

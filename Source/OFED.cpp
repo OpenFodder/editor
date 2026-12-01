@@ -560,7 +560,7 @@ void cOFED::Phase_AddNew() {
     mToolboxCampaigns->LoadMissions();
 }
 
-void cOFED::Sprite_AddNew() {
+void cOFED::NotifyMapEdited() {
     if (mToolboxCampaigns) mToolboxCampaigns->RefreshSprites();
     auto window = std::dynamic_pointer_cast<cWindowQT>(g_Window);
     window->mapEdited();
@@ -1261,6 +1261,7 @@ void cOFED::LoadMap() {
  * Clear the cursor status
  */
 void cOFED::CursorReset() {
+    if (mMapWindow) mMapWindow->CancelSpriteDrag();
     ClearStructureSelection();
     statusBar()->clearMessage();
 

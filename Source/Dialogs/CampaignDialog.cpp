@@ -65,7 +65,7 @@ cCampaignDialog::cCampaignDialog(QWidget* parent) : QWidget(parent), mUi(new Ui_
         auto* sprite = mPhaseSpriteModel.SpriteAtRow(mUi->mSpritesTable->currentIndex().row());
         if (!sprite) return;
         sprite->Clear();
-        g_OFED->Sprite_AddNew();
+        g_OFED->NotifyMapEdited();
     };
     connect(mUi->mLocateSprite, &QPushButton::clicked, this, locate);
     connect(mUi->mSpritesTable, &QTableView::activated, this, locate);
